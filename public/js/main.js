@@ -1,41 +1,25 @@
-import { auth } from './firebase-config.js';
-import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+// public/js/main.js
 import { SignaturePad } from './signature-pad.js';
+import { getVal, getRadioVal, getToday, getNowTime, getSpareParts } from './utils.js';
 
-// 1. AUTHENTICATION GUARD
-const logoutBtn = document.getElementById('logoutBtn');
-const userEmailDisplay = document.getElementById('userEmailDisplay');
+// 1. Initialize defaults
+document.getElementById('date').value = getToday();
+document.getElementById('time').value = getNowTime();
+document.getElementById('startTime').value = getNowTime();
 
-onAuthStateChanged(auth, (user) => {
-  if (!user) {
-    // Not logged in -> redirect to login page
-    window.location.href = "login.html";
-  } else {
-    // Logged in
-    userEmailDisplay.textContent = `Logged in as: ${user.email}`;
-    logoutBtn.style.display = "block";
-  }
-});
+// 2. Initialize Signatures
+const techPad = new SignaturePad('techSignatureCanvas', 'techSignatureHint');
+const supPad = new SignaturePad('supSignatureCanvas', 'supSignatureHint');
 
-logoutBtn.addEventListener('click', () => {
-  signOut(auth);
-});
+// 3. Clear Buttons
+document.getElementById('clearTechBtn').addEventListener('click', () => techPad.clear());
+document.getElementById('clearSupBtn').addEventListener('click', () => supPad.clear());
 
-// 2. INITIALIZE SIGNATURE PADS
-const techPad = new SignaturePad(
-  document.getElementById('techSignatureCanvas'),
-  document.getElementById('techSignatureHint')
-);
-
-const supPad = new SignaturePad(
-  document.getElementById('supSignatureCanvas'),
-  document.getElementById('supSignatureHint')
-);
-
-// 3. FORM SUBMISSION
+// 4. Form Submission
 document.getElementById('ppmForm').addEventListener('submit', async (e) => {
   e.preventDefault();
 
+  // Validation
   if (techPad.isEmpty()) {
     alert("Technician signature is required.");
     return;
@@ -43,21 +27,54 @@ document.getElementById('ppmForm').addEventListener('submit', async (e) => {
 
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  btn.textContent = "Submitting...";
+  btn.textContent = "Processing...";
 
-  // Collect Data (We will send this to Firestore later)
-  const formData = {
-    taskId: document.getElementById('taskId').value,
-    client: document.getElementById('client').value,
-    // ... collect other fields as needed
-    technicianSignatureBlob: await techPad.toBlob(),
-    supervisorSignatureBlob: await supPad.toBlob(),
-    submittedBy: auth.currentUser.email
-  };
+  try {
+    // Collect all data using our utility functions
+    const formData = {
+      header: {
+        taskId: getVal('taskId'),
+        date: getVal('date'),
+        client: getVal('client'),
+        time: getVal('time'),
+        location: getVal('location'),
+        reportedBy: getVal('reportedBy'),
+        area: getVal('area'),
+        discipline: getVal('discipline'),
+        serviceType: getRadioVal('serviceType'),
+        assetDetails: getVal('assetDetails'),
+      },
+      action: {
+        actionTaken: getVal('actionTaken'),
+        startTime: getVal('startTime'),
+        endTime: getVal('endTime'),
+        furtherAction: getVal('furtherAction'),
+      },
+      spareParts: {
+        foc: getSpareParts('focTable'),
+        chargeable: getSpareParts('chgTable'),
+      },
+      signatures: {
+        techName: getVal('techName'),
+        supName: getVal('supName'),
+        techBlob: await techPad.toBlob(),
+        supBlob: supPad.isEmpty() ? null : await supPad.toBlob(),
+      }
+    };
 
-  console.log("Ready to upload:", formData);
-  alert("Form validated! Check console for data. Firebase Firestore upload comes next.");
-  
-  btn.disabled = false;
-  btn.textContent = "Submit Job Card";
+    console.log("=== FORM DATA EXTRACTED ===");
+    console.log(formData);
+    
+    // Demonstrate that the Blobs are real files
+    console.log("Tech Signature File Size:", formData.signatures.techBlob.size, "bytes");
+
+    alert("Data collected successfully! Check the browser console (F12) to see the extracted JSON.");
+    
+  } catch (error) {
+    console.error("Error processing form:", error);
+    alert("An error occurred. Check the console.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Submit Job Card";
+  }
 });

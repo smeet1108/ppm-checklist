@@ -6,24 +6,17 @@
   <title>PPM Job Card</title>
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/form.css">
-  <link rel="icon" href="assets/favicon.ico">
 </head>
 <body>
 
-  <header class="app-header" style="display: flex; justify-content: space-between; align-items: center;">
-    <div>
-      <h1>PPM Job Card</h1>
-      <p id="userEmailDisplay" style="font-size: 0.8rem; color: var(--muted);">Loading user...</p>
-    </div>
-    <button type="button" class="btn btn-secondary" id="logoutBtn" style="display: none;">Logout</button>
+  <header class="app-header">
+    <h1>PPM Job Card</h1>
   </header>
 
   <main>
     <form id="ppmForm">
       
-      <!-- EXACT EXCEL LAYOUT -->
       <div class="excel-form">
-        
         <!-- HEADER SECTION -->
         <div class="excel-row title-row">
           <div class="excel-cell full-width font-bold text-lg">PPM Job Card</div>
@@ -36,25 +29,25 @@
         </div>
         <div class="excel-row">
           <div class="excel-cell label">Client:</div>
-          <div class="excel-cell input-cell"><input type="text" id="client" value="Business Central Tower"></div>
+          <div class="excel-cell input-cell"><input type="text" id="client" placeholder="Client Name"></div>
           <div class="excel-cell label">Time:</div>
           <div class="excel-cell input-cell"><input type="time" id="time"></div>
         </div>
         <div class="excel-row">
           <div class="excel-cell label">Location :</div>
-          <div class="excel-cell input-cell"><input type="text" id="location" value="Ground floor- TA"></div>
+          <div class="excel-cell input-cell"><input type="text" id="location" placeholder="Location"></div>
           <div class="excel-cell label">Reported by:</div>
-          <div class="excel-cell input-cell"><input type="text" id="reportedBy" value="Nadir Ali"></div>
+          <div class="excel-cell input-cell"><input type="text" id="reportedBy" placeholder="Name"></div>
         </div>
         <div class="excel-row">
           <div class="excel-cell label">Area</div>
-          <div class="excel-cell input-cell"><input type="text" id="area" value="LV Room"></div>
+          <div class="excel-cell input-cell"><input type="text" id="area" placeholder="Area"></div>
           <div class="excel-cell label">Discipline:</div>
-          <div class="excel-cell input-cell"><input type="text" id="discipline" value="Electrical"></div>
+          <div class="excel-cell input-cell"><input type="text" id="discipline" placeholder="Discipline"></div>
         </div>
         <div class="excel-row">
           <div class="excel-cell label">Service Type:</div>
-          <div class="excel-cell input-cell" style="grid-column: span 3; display: flex; gap: 1rem; align-items: center;">
+          <div class="excel-cell input-cell" style="grid-column: span 3; display: flex; gap: 1.5rem; align-items: center; padding-left: 0.5rem;">
             <label><input type="radio" name="serviceType" value="PM" checked> PM</label>
             <label><input type="radio" name="serviceType" value="CM"> CM</label>
             <label><input type="radio" name="serviceType" value="Others"> Others</label>
@@ -67,7 +60,7 @@
         </div>
         <div class="excel-row">
           <div class="excel-cell full-width input-cell">
-            <input type="text" id="assetDetails" value="Capacitor Bank # 7G" style="font-weight: bold;">
+            <input type="text" id="assetDetails" placeholder="Asset / Details" style="font-weight: bold;">
           </div>
         </div>
 
@@ -75,18 +68,16 @@
         <div class="excel-row" style="margin-top: 1rem;">
           <div class="excel-cell label" style="grid-column: span 2;">Action Taken:</div>
           <div class="excel-cell label">Start Time:</div>
-          <div class="excel-cell input-cell"><input type="time" id="startTime" value="01:25"></div>
+          <div class="excel-cell input-cell"><input type="time" id="startTime"></div>
         </div>
         <div class="excel-row">
           <div class="excel-cell full-width input-cell" style="height: 100px;">
-            <textarea id="actionTaken" placeholder="Capacitor bank visually checked out. Filter cleaned out. Power Factor = 0.96"></textarea>
+            <textarea id="actionTaken" placeholder="Describe what was done..."></textarea>
           </div>
         </div>
-        
-        <!-- TIME SECTION (End Time is separate in Excel, let's fit it in) -->
         <div class="excel-row">
           <div class="excel-cell label" style="grid-column: span 2;">End Time:</div>
-          <div class="excel-cell input-cell" style="grid-column: span 2;"><input type="time" id="endTime" value="01:55"></div>
+          <div class="excel-cell input-cell" style="grid-column: span 2;"><input type="time" id="endTime"></div>
         </div>
 
         <!-- FURTHER ACTION -->
@@ -95,7 +86,7 @@
         </div>
         <div class="excel-row">
           <div class="excel-cell full-width input-cell" style="height: 80px;">
-            <textarea id="furtherAction"></textarea>
+            <textarea id="furtherAction" placeholder="Follow-up needed..."></textarea>
           </div>
         </div>
 
@@ -108,31 +99,28 @@
           <div class="excel-cell label" style="grid-column: span 2;">Chargeable Parts</div>
         </div>
         
-        <!-- Parts Tables -->
         <div class="excel-row">
-          <!-- FOC Parts Table -->
           <div class="excel-cell" style="grid-column: span 2; padding: 0;">
-            <table class="parts-table">
+            <table class="parts-table" id="focTable">
               <thead><tr><th>Parts description :</th><th>Unit</th><th>Quantity</th></tr></thead>
               <tbody>
-                <tr><td><input type="text" id="focDesc1"></td><td><input type="text" id="focUnit1"></td><td><input type="number" id="focQty1"></td></tr>
+                <tr><td><input type="text"></td><td><input type="text"></td><td><input type="number"></td></tr>
                 <tr><td><input type="text"></td><td><input type="text"></td><td><input type="number"></td></tr>
               </tbody>
             </table>
           </div>
-          <!-- Chargeable Parts Table -->
           <div class="excel-cell" style="grid-column: span 2; padding: 0;">
-            <table class="parts-table">
+            <table class="parts-table" id="chgTable">
               <thead><tr><th>Parts description :</th><th>Unit</th><th>Quantity</th></tr></thead>
               <tbody>
-                <tr><td><input type="text" id="chgDesc1"></td><td><input type="text" id="chgUnit1"></td><td><input type="number" id="chgQty1"></td></tr>
+                <tr><td><input type="text"></td><td><input type="text"></td><td><input type="number"></td></tr>
                 <tr><td><input type="text"></td><td><input type="text"></td><td><input type="number"></td></tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <!-- SIGNATURES (Two Signatures based on Excel) -->
+        <!-- SIGNATURES -->
         <div class="excel-row" style="margin-top: 1rem;">
           <div class="excel-cell label" style="grid-column: span 2;">Signature (Technician):</div>
           <div class="excel-cell label" style="grid-column: span 2;">Signature (Supervisor):</div>
@@ -143,23 +131,28 @@
               <canvas id="techSignatureCanvas"></canvas>
               <div class="signature-hint" id="techSignatureHint">Sign here</div>
             </div>
-            <input type="text" id="techName" placeholder="Print Name: Nadir Ali" style="width: 100%; margin-top: 0.5rem;">
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+              <input type="text" id="techName" placeholder="Print Name" style="flex: 1; padding: 0.4rem; border: 1px solid var(--border);">
+              <button type="button" class="btn btn-secondary" id="clearTechBtn" style="padding: 0.4rem;">Clear</button>
+            </div>
           </div>
+          
           <div class="excel-cell" style="grid-column: span 2; padding: 0.5rem;">
             <div class="signature-wrap">
               <canvas id="supSignatureCanvas"></canvas>
               <div class="signature-hint" id="supSignatureHint">Sign here</div>
             </div>
-            <input type="text" id="supName" placeholder="Print Name:" style="width: 100%; margin-top: 0.5rem;">
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+              <input type="text" id="supName" placeholder="Print Name" style="flex: 1; padding: 0.4rem; border: 1px solid var(--border);">
+              <button type="button" class="btn btn-secondary" id="clearSupBtn" style="padding: 0.4rem;">Clear</button>
+            </div>
           </div>
         </div>
-
       </div>
 
-      <!-- FOOTER BRANDING -->
       <div class="branding-footer">
-        Blacknest Facilities Management Services LLC. P.O Box: 95387, Deira, Dubai.<br>
-        Reach us at - info@blacknest.ae | Website : www.blacknest.ae
+        INJAZ Facilities Management Services LLC. P.O Box: 95387, Al Quasis, Dubai.<br>
+        Reach us at - info@injazme.ae | Website : www.injazme.ae
       </div>
 
       <div class="card" style="display: flex; justify-content: flex-end; margin-top: 1rem;">
@@ -168,6 +161,7 @@
     </form>
   </main>
 
+  <!-- Scripts -->
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
