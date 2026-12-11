@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - PPM Job Card</title>
+  <link rel="stylesheet" href="assets/css/base.css">
+</head>
+<body style="display: flex; height: 100vh; align-items: center; justify-content: center; background: var(--bg);">
+  
+  <div class="card" style="width: 100%; max-width: 400px; padding: 2rem;">
+    <h2 style="margin-top: 0; text-align: center;">Technician Login</h2>
+    <div id="errorBox" style="color: red; font-size: 0.85rem; margin-bottom: 1rem; display: none;"></div>
+    
+    <form id="loginForm">
+      <div class="field" style="margin-bottom: 1rem;">
+        <span>Email</span>
+        <input type="email" id="email" required style="width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px;">
+      </div>
+      <div class="field" style="margin-bottom: 1rem;">
+        <span>Password</span>
+        <input type="password" id="password" required style="width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px;">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;" id="loginBtn">Log In</button>
+    </form>
+  </div>
+
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>
