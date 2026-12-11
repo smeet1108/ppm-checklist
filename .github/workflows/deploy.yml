@@ -21,4 +21,4 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
           local-dir: ./public/
-          server-dir: /public_html/ppm/
+          server-dir: /ops.blacknest.ae/
