@@ -1,0 +1,170 @@
+ <div class="ppm-container">
+  <header class="ppm-header">
+    <h1>PPM Job Card</h1>
+    <span class="draft-badge">Draft • Saved</span>
+  </header>
+
+  <form [formGroup]="jobCardForm" (ngSubmit)="onSubmit()">
+    
+    <!-- JOB INFORMATION -->
+    <section class="section">
+      <div class="section-header">JOB INFORMATION</div>
+      <div class="section-body grid-4">
+        <div class="field">
+          <label>Task ID *</label>
+          <input type="text" formControlName="taskId" placeholder="PPM-2026-001245">
+        </div>
+        <div class="field">
+          <label>Date *</label>
+          <input type="date" formControlName="date">
+        </div>
+        <div class="field">
+          <label>Time</label>
+          <input type="time" formControlName="time">
+        </div>
+        <div class="field">
+          <label>Reported by</label>
+          <input type="text" formControlName="reportedBy" placeholder="Enter name">
+        </div>
+        
+        <div class="field">
+          <label>Client *</label>
+          <select formControlName="client">
+            <option value="">Select Client</option>
+            <option value="client1">Client 1</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Location *</label>
+          <select formControlName="location">
+            <option value="">Select Location</option>
+            <option value="loc1">Location 1</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Area *</label>
+          <select formControlName="area">
+            <option value="">Select Area</option>
+            <option value="area1">Area 1</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Discipline *</label>
+          <select formControlName="discipline">
+            <option value="">Select Discipline</option>
+            <option value="elec">Electrical</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-body grid-service">
+        <div class="field service-type-group">
+          <label>Service Type *</label>
+          <div class="radio-group">
+            <label><input type="radio" value="PM" formControlName="serviceType"> PM</label>
+            <label><input type="radio" value="CM" formControlName="serviceType"> CM</label>
+            <label><input type="radio" value="Others" formControlName="serviceType"> Others</label>
+          </div>
+        </div>
+        <div class="field asset-details">
+          <label>Asset Details *</label>
+          <input type="text" formControlName="assetDetails" placeholder="Enter asset name / reference / equipment details">
+        </div>
+      </div>
+    </section>
+
+    <!-- WORK EXECUTION -->
+    <section class="section">
+      <div class="section-header">WORK EXECUTION</div>
+      <div class="section-body">
+        <div class="execution-grid">
+          <div class="field">
+            <label>Action Taken *</label>
+            <textarea formControlName="actionTaken" rows="3" placeholder="Describe the maintenance work completed..."></textarea>
+          </div>
+          <div class="time-group">
+            <div class="field">
+              <label>Start Time *</label>
+              <input type="time" formControlName="startTime">
+            </div>
+            <div class="field">
+              <label>End Time *</label>
+              <input type="time" formControlName="endTime">
+            </div>
+          </div>
+        </div>
+        <div class="field mt-3">
+          <label>Further Action Required</label>
+          <textarea formControlName="furtherAction" rows="2" placeholder="Record any outstanding work or follow-up..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPARE PARTS -->
+    <section class="section">
+      <div class="section-header">SPARE PARTS</div>
+      <div class="section-body grid-2">
+        
+        <!-- FOC Parts -->
+        <div class="parts-box">
+          <div class="parts-header">FOC PARTS / CONSUMABLES</div>
+          <div class="parts-grid header-row">
+            <div>Part Description</div><div>Unit</div><div>Quantity</div>
+          </div>
+          <div formArrayName="focParts">
+            <div class="parts-grid" *ngFor="let part of focParts.controls; let i=index" [formGroupName]="i">
+              <input type="text" formControlName="description">
+              <select formControlName="unit"><option value="">Select</option><option value="pcs">pcs</option></select>
+              <input type="number" formControlName="quantity">
+            </div>
+          </div>
+          <button type="button" class="btn-add" (click)="addPart('foc')">+ Add Item</button>
+        </div>
+
+        <!-- Chargeable Parts -->
+        <div class="parts-box">
+          <div class="parts-header">CHARGEABLE PARTS</div>
+          <div class="parts-grid header-row">
+            <div>Part Description</div><div>Unit</div><div>Quantity</div>
+          </div>
+          <div formArrayName="chargeableParts">
+            <div class="parts-grid" *ngFor="let part of chargeableParts.controls; let i=index" [formGroupName]="i">
+              <input type="text" formControlName="description">
+              <select formControlName="unit"><option value="">Select</option><option value="pcs">pcs</option></select>
+              <input type="number" formControlName="quantity">
+            </div>
+          </div>
+          <button type="button" class="btn-add" (click)="addPart('chargeable')">+ Add Item</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIGNATURES -->
+    <section class="grid-2 mt-4">
+      <div class="signature-box">
+        <div class="signature-header">Technician Signature *</div>
+        <div class="canvas-wrapper">
+          <canvas #techCanvas></canvas>
+          <span class="sign-hint">✏️ Sign here</span>
+          <button type="button" class="btn-clear" (click)="clearSignature('tech')">Clear</button>
+        </div>
+      </div>
+      
+      <div class="signature-box">
+        <div class="signature-header">Supervisor Signature *</div>
+        <div class="canvas-wrapper">
+          <canvas #supCanvas></canvas>
+          <span class="sign-hint">✏️ Sign here</span>
+          <button type="button" class="btn-clear" (click)="clearSignature('sup')">Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTION BUTTONS -->
+    <div class="action-buttons">
+      <button type="button" class="btn-secondary">Save Draft</button>
+      <button type="submit" class="btn-primary">Submit Job Card</button>
+    </div>
+
+  </form>
+</div>
