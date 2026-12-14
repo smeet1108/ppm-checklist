@@ -1,8 +1,8 @@
-import { Component, ElementRef, ViewChild, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule } from '@angular/forms';
-import { jsPDF } from 'jspdf';
-import { autoTable } from 'jspdf-autotable';
+import {
+  Component, ElementRef, ViewChild, OnInit, AfterViewInit, OnDestroy
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-root',
@@ -11,25 +11,40 @@ import { CommonModule } from '@angular/common';
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit {
+export class App implements OnInit, AfterViewInit, OnDestroy {
   jobCardForm!: FormGroup;
 
   @ViewChild('techCanvas') techCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('supCanvas') supCanvas!: ElementRef<HTMLCanvasElement>;
-  
+
   private techCtx!: CanvasRenderingContext2D;
   private supCtx!: CanvasRenderingContext2D;
   private techDrawing = false;
   private supDrawing = false;
+  private techHasInk = false;
+  private supHasInk = false;
+  private resizeObserver?: ResizeObserver;
 
   constructor(private fb: FormBuilder) {}
 
-  ngOnInit() {
+  ngOnInit(): void {
     this.initForm();
-    this.initSignatures();
   }
 
-  initForm() {
+  ngAfterViewInit(): void {
+    setTimeout(() => {
+      this.initSignatures();
+      this.resizeObserver = new ResizeObserver(() => this.resizeCanvases());
+      this.resizeObserver.observe(this.techCanvas.nativeElement);
+      this.resizeObserver.observe(this.supCanvas.nativeElement);
+    }, 50);
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+  }
+
+  private initForm(): void {
     this.jobCardForm = this.fb.group({
       taskId: ['PPM-2026-001245'],
       date: [new Date().toISOString().split('T')[0]],
@@ -50,141 +65,250 @@ export class App implements OnInit {
     });
   }
 
-  createPart(): FormGroup {
-    return this.fb.group({ description: [''], unit: [''], quantity: [''] });
+  private createPart(): FormGroup {
+    return this.fb.group({
+      description: [''],
+      unit: [''],
+      quantity: ['']
+    });
   }
 
-  get focParts() { return this.jobCardForm.get('focParts') as FormArray; }
-  get chargeableParts() { return this.jobCardForm.get('chargeableParts') as FormArray; }
+  get focParts(): FormArray {
+    return this.jobCardForm.get('focParts') as FormArray;
+  }
 
-  addPart(type: 'foc' | 'chargeable') {
+  get chargeableParts(): FormArray {
+    return this.jobCardForm.get('chargeableParts') as FormArray;
+  }
+
+  addPart(type: 'foc' | 'chargeable'): void {
     if (type === 'foc') this.focParts.push(this.createPart());
     else this.chargeableParts.push(this.createPart());
   }
 
-  // --- CANVAS LOGIC ---
-  initSignatures() {
-    this.techCtx = this.setupCanvas(this.techCanvas.nativeElement);
-    this.supCtx = this.setupCanvas(this.supCanvas.nativeElement);
-    this.bindEvents(this.techCanvas.nativeElement, true);
-    this.bindEvents(this.supCanvas.nativeElement, false);
+  private initSignatures(): void {
+    const techCanvas = this.techCanvas.nativeElement;
+    const supCanvas = this.supCanvas.nativeElement;
+
+    this.techCtx = this.prepareCanvas(techCanvas);
+    this.supCtx = this.prepareCanvas(supCanvas);
+
+    this.bindPointerEvents(techCanvas, true);
+    this.bindPointerEvents(supCanvas, false);
   }
 
-  setupCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  private prepareCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(window.devicePixelRatio || 1, 1);
+
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+
     const ctx = canvas.getContext('2d')!;
-    const ratio = Math.max(window.devicePixelRatio || 1, 1);
-    canvas.width = canvas.offsetWidth * ratio;
-    canvas.height = canvas.offsetHeight * ratio;
-    ctx.scale(ratio, ratio);
-    ctx.lineWidth = 2;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#000000';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1a1a1a';
+
     return ctx;
   }
 
-  bindEvents(canvas: HTMLCanvasElement, isTech: boolean) {
+  private resizeCanvases(): void {
+    this.preserveAndResize(this.techCanvas.nativeElement, this.techCtx, this.techHasInk);
+    this.preserveAndResize(this.supCanvas.nativeElement, this.supCtx, this.supHasInk);
+  }
+
+  private preserveAndResize(
+    canvas: HTMLCanvasElement,
+    ctx: CanvasRenderingContext2D,
+    hasInk: boolean
+  ): void {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const dpr = Math.max(window.devicePixelRatio || 1, 1);
+    const snapshot = hasInk ? canvas.toDataURL('image/png') : null;
+
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1a1a1a';
+
+    if (snapshot) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
+      img.src = snapshot;
+    }
+  }
+
+  private bindPointerEvents(canvas: HTMLCanvasElement, isTech: boolean): void {
     const ctx = isTech ? this.techCtx : this.supCtx;
-    
+
     const start = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
-      if (isTech) this.techDrawing = true; else this.supDrawing = true;
+
+      if (isTech) this.techDrawing = true;
+      else this.supDrawing = true;
+
+      if (isTech) this.techHasInk = true;
+      else this.supHasInk = true;
+
+      const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement | null;
+      if (hint) hint.style.display = 'none';
+
       const rect = canvas.getBoundingClientRect();
       ctx.beginPath();
       ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-      const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement;
-      if (hint) hint.style.display = 'none';
+
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
     };
 
     const move = (e: PointerEvent) => {
-      if (!isTech && !this.supDrawing) return;
-      if (isTech && !this.techDrawing) return;
+      const isDrawing = isTech ? this.techDrawing : this.supDrawing;
+      if (!isDrawing) return;
+      e.preventDefault();
+
       const rect = canvas.getBoundingClientRect();
       ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
       ctx.stroke();
     };
 
-    const end = () => { if (isTech) this.techDrawing = false; else this.supDrawing = false; };
+    const end = (e: PointerEvent) => {
+      if (isTech) this.techDrawing = false;
+      else this.supDrawing = false;
+
+      try {
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+    };
 
     canvas.addEventListener('pointerdown', start);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', end);
-    canvas.addEventListener('pointerleave', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('lostpointercapture', end);
   }
 
-  clearSignature(type: 'tech' | 'sup') {
-    const canvas = type === 'tech' ? this.techCanvas.nativeElement : this.supCanvas.nativeElement;
+  clearSignature(type: 'tech' | 'sup'): void {
+    const canvas = type === 'tech'
+      ? this.techCanvas.nativeElement
+      : this.supCanvas.nativeElement;
     const ctx = type === 'tech' ? this.techCtx : this.supCtx;
+
+    const dpr = Math.max(window.devicePixelRatio || 1, 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (type === 'tech') this.techHasInk = false;
+    else this.supHasInk = false;
+
+    const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement | null;
     if (hint) hint.style.display = 'block';
   }
 
-  // --- PDF GENERATION ---
-  onSubmit() {
+  async onSubmit(): Promise<void> {
     const formValue = this.jobCardForm.value;
-    const doc = new jsPDF('p', 'mm', 'a4');
-    
-    doc.setFontSize(20);
+
+    // Safe dynamic imports for both jsPDF and jspdf-autotable
+    const jspdfModule = await import('jspdf');
+    const jsPDFCtor = jspdfModule.jsPDF || (jspdfModule as any).default;
+    const doc = new jsPDFCtor('p', 'mm', 'a4');
+
+    const autoTableModule = await import('jspdf-autotable');
+    const autoTable = (autoTableModule as any).autoTable || (autoTableModule as any).default;
+
+    doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
     doc.text('PPM Job Card', 15, 20);
     doc.setLineWidth(0.5);
     doc.line(15, 23, 195, 23);
 
-    doc.setFontSize(12);
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Task ID: ${formValue.taskId}`, 15, 35);
-    doc.text(`Date: ${formValue.date}`, 80, 35);
-    doc.text(`Time: ${formValue.time}`, 150, 35);
-    doc.text(`Client: ${formValue.client}`, 15, 45);
-    doc.text(`Location: ${formValue.location}`, 80, 45);
-    doc.text(`Area: ${formValue.area}`, 150, 45);
-    doc.text(`Reported By: ${formValue.reportedBy}`, 15, 55);
-    doc.text(`Discipline: ${formValue.discipline}`, 80, 55);
-    doc.text(`Service Type: ${formValue.serviceType}`, 150, 55);
-    doc.text(`Asset Details: ${formValue.assetDetails}`, 15, 65);
 
-    doc.text('Action Taken:', 15, 80);
-    const splitAction = doc.splitTextToSize(formValue.actionTaken, 180);
-    doc.text(splitAction, 15, 85);
-    
-    let yPos = 85 + (splitAction.length * 5);
-    doc.text(`Start Time: ${formValue.startTime}`, 15, yPos + 5);
-    doc.text(`End Time: ${formValue.endTime}`, 80, yPos + 5);
-    yPos += 15;
+    doc.text(`Task ID: ${formValue.taskId || ''}`, 15, 34);
+    doc.text(`Date: ${formValue.date || ''}`, 85, 34);
+    doc.text(`Time: ${formValue.time || ''}`, 150, 34);
 
+    doc.text(`Client: ${formValue.client || ''}`, 15, 44);
+    doc.text(`Location: ${formValue.location || ''}`, 85, 44);
+    doc.text(`Area: ${formValue.area || ''}`, 150, 44);
+
+    doc.text(`Reported by: ${formValue.reportedBy || ''}`, 15, 54);
+    doc.text(`Discipline: ${formValue.discipline || ''}`, 85, 54);
+    doc.text(`Service Type: ${formValue.serviceType || ''}`, 150, 54);
+
+    doc.text(`Asset Details: ${formValue.assetDetails || ''}`, 15, 64);
+
+    doc.text('Action Taken:', 15, 78);
+    const actionLines = doc.splitTextToSize(formValue.actionTaken || '', 180);
+    doc.text(actionLines, 15, 84);
+
+    let yPos = 84 + Math.max(actionLines.length, 1) * 5 + 6;
+    doc.text(`Start Time: ${formValue.startTime || ''}`, 15, yPos);
+    doc.text(`End Time: ${formValue.endTime || ''}`, 85, yPos);
+
+    yPos += 12;
     doc.text('Further Action Required:', 15, yPos);
-    const splitFurther = doc.splitTextToSize(formValue.furtherAction, 180);
-    doc.text(splitFurther, 15, yPos + 5);
-    yPos += (splitFurther.length * 5) + 15;
+    const furtherLines = doc.splitTextToSize(formValue.furtherAction || '', 180);
+    doc.text(furtherLines, 15, yPos + 6);
+    yPos += 6 + Math.max(furtherLines.length, 1) * 5 + 10;
 
-    doc.text('Spare Parts (FOC):', 15, yPos);
     autoTable(doc, {
-      startY: yPos + 5,
-      head: [['Description', 'Unit', 'Quantity']],
-      body: formValue.focParts.map((p: any) => [p.description, p.unit, p.quantity]),
+      startY: yPos,
+      head: [['FOC Parts / Consumables', 'Unit', 'Quantity']],
+      body: formValue.focParts.map((p: any) => [
+        p.description || '',
+        p.unit || '',
+        p.quantity || ''
+      ]),
       theme: 'grid',
       headStyles: { fillColor: [51, 51, 51] }
     });
 
-    yPos = (doc as any).lastAutoTable.finalY + 15;
-    doc.text('Spare Parts (Chargeable):', 15, yPos);
+    yPos = (doc as any).lastAutoTable.finalY + 12;
+
     autoTable(doc, {
-      startY: yPos + 5,
-      head: [['Description', 'Unit', 'Quantity']],
-      body: formValue.chargeableParts.map((p: any) => [p.description, p.unit, p.quantity]),
+      startY: yPos,
+      head: [['Chargeable Parts', 'Unit', 'Quantity']],
+      body: formValue.chargeableParts.map((p: any) => [
+        p.description || '',
+        p.unit || '',
+        p.quantity || ''
+      ]),
       theme: 'grid',
       headStyles: { fillColor: [51, 51, 51] }
     });
 
     yPos = (doc as any).lastAutoTable.finalY + 20;
-    
+
+    if (yPos > 240) {
+      doc.addPage();
+      yPos = 30;
+    }
+
     doc.text('Technician Signature:', 15, yPos);
-    const techImg = this.techCanvas.nativeElement.toDataURL('image/png');
-    doc.addImage(techImg, 'PNG', 15, yPos + 5, 60, 30);
+    if (this.techHasInk) {
+      const techImg = this.techCanvas.nativeElement.toDataURL('image/png');
+      doc.addImage(techImg, 'PNG', 15, yPos + 4, 65, 30);
+    }
 
     doc.text('Supervisor Signature:', 110, yPos);
-    const supImg = this.supCanvas.nativeElement.toDataURL('image/png');
-    doc.addImage(supImg, 'PNG', 110, yPos + 5, 60, 30);
+    if (this.supHasInk) {
+      const supImg = this.supCanvas.nativeElement.toDataURL('image/png');
+      doc.addImage(supImg, 'PNG', 110, yPos + 4, 65, 30);
+    }
 
     doc.save(`PPM-JobCard-${formValue.taskId || 'Draft'}.pdf`);
   }
