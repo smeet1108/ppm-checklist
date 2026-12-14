@@ -16,10 +16,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies and Build Angular App
+        working-directory: ./app
         run: |
-          cd app
           npm ci
           npm run build -- --configuration production --base-href /
 
@@ -32,3 +34,4 @@ jobs:
           protocol: ftps
           local-dir: ./app/dist/ppm-angular/browser/
           server-dir: /ops.blacknest.ae/
+          dangerous-clean-slate: true
