@@ -17,12 +17,12 @@
 
           <div class="field">
             <label>Date *</label>
-            <input type="date" formControlName="date" />
+            <input type="date" formControlName="date" class="readonly-input" readonly />
           </div>
 
           <div class="field">
             <label>Time</label>
-            <input type="time" formControlName="time" />
+            <input type="time" formControlName="time" class="readonly-input" readonly />
           </div>
 
           <div class="field">
@@ -34,29 +34,26 @@
         <div class="grid-4 mt-14">
           <div class="field">
             <label>Client *</label>
-            <select formControlName="client">
-              <option value="">Select Client</option>
-            </select>
+            <input type="text" formControlName="client" placeholder="Enter client" />
           </div>
 
           <div class="field">
             <label>Location *</label>
-            <select formControlName="location">
-              <option value="">Select Location</option>
-            </select>
+            <input type="text" formControlName="location" placeholder="Enter location" />
           </div>
 
           <div class="field">
             <label>Area *</label>
-            <select formControlName="area">
-              <option value="">Select Area</option>
-            </select>
+            <input type="text" formControlName="area" placeholder="Enter area" />
           </div>
 
           <div class="field">
             <label>Discipline *</label>
             <select formControlName="discipline">
               <option value="">Select Discipline</option>
+              @for (discipline of disciplines; track discipline) {
+                <option [value]="discipline">{{ discipline }}</option>
+              }
             </select>
           </div>
         </div>
@@ -65,9 +62,11 @@
           <div class="service-box">
             <span class="inline-label">Service Type *</span>
             <div class="radio-group">
-              <label><input type="radio" value="PM" formControlName="serviceType" /> PM</label>
-              <label><input type="radio" value="CM" formControlName="serviceType" /> CM</label>
-              <label><input type="radio" value="Others" formControlName="serviceType" /> Others</label>
+              @for (type of serviceTypes; track type) {
+                <label>
+                  <input type="radio" [value]="type" formControlName="serviceType" /> {{ type }}
+                </label>
+              }
             </div>
           </div>
 
@@ -125,104 +124,63 @@
       <div class="card-header">SPARE PARTS</div>
       <div class="card-body">
         <div class="parts-grid-2">
-          <!-- FOC PARTS -->
-          <div class="parts-box">
-            <div class="parts-header">FOC PARTS / CONSUMABLES</div>
-            <div class="parts-cols header">
-              <span>Part Description</span>
-              <span>Unit</span>
-              <span>Quantity</span>
-            </div>
+          @for (section of partSections; track section.key) {
+            <div class="parts-box">
+              <div class="parts-header">{{ section.title }}</div>
 
-            <div formArrayName="focParts">
-              <div
-                class="parts-cols"
-                *ngFor="let part of focParts.controls; let i = index"
-                [formGroupName]="i"
-              >
-                <input type="text" formControlName="description" />
-                <select formControlName="unit">
-                  <option value="">Select</option>
-                  <option value="pcs">pcs</option>
-                  <option value="m">m</option>
-                  <option value="set">set</option>
-                </select>
-                <input type="number" formControlName="quantity" min="0" />
+              <div class="parts-list" #partsList>
+                <div class="parts-cols header">
+                  <span>Part Description</span>
+                  <span>Unit</span>
+                  <span>Quantity</span>
+                  <span></span>
+                </div>
+
+                @for (part of partsOf(section.key).controls; track part) {
+                  <div class="parts-cols part-row" [formGroup]="part">
+                    <input type="text" formControlName="description" aria-label="Part description" />
+                    <select formControlName="unit" aria-label="Unit">
+                      <option value="">Select</option>
+                      @for (unit of units; track unit) {
+                        <option [value]="unit">{{ unit }}</option>
+                      }
+                    </select>
+                    <input type="number" formControlName="quantity" min="0" aria-label="Quantity" />
+                    <button
+                      type="button"
+                      class="remove-btn"
+                      title="Remove item"
+                      [attr.aria-label]="'Remove item ' + ($index + 1)"
+                      (click)="removePart(section.key, $index)"
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path
+                          d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                }
               </div>
+
+              <button type="button" class="add-item-btn" (click)="addPart(section.key, partsList)">
+                + Add Item
+              </button>
             </div>
-
-            <button type="button" class="add-item-btn" (click)="addPart('foc')">
-              + Add Item
-            </button>
-          </div>
-
-          <!-- CHARGEABLE PARTS -->
-          <div class="parts-box">
-            <div class="parts-header">CHARGEABLE PARTS</div>
-            <div class="parts-cols header">
-              <span>Part Description</span>
-              <span>Unit</span>
-              <span>Quantity</span>
-            </div>
-
-            <div formArrayName="chargeableParts">
-              <div
-                class="parts-cols"
-                *ngFor="let part of chargeableParts.controls; let i = index"
-                [formGroupName]="i"
-              >
-                <input type="text" formControlName="description" />
-                <select formControlName="unit">
-                  <option value="">Select</option>
-                  <option value="pcs">pcs</option>
-                  <option value="m">m</option>
-                  <option value="set">set</option>
-                </select>
-                <input type="number" formControlName="quantity" min="0" />
-              </div>
-            </div>
-
-            <button type="button" class="add-item-btn" (click)="addPart('chargeable')">
-              + Add Item
-            </button>
-          </div>
+          }
         </div>
       </div>
     </section>
 
     <!-- SIGNATURES -->
     <div class="signatures-grid">
-      <div class="signature-card">
-        <div class="sig-header">Technician Signature *</div>
-        <div class="sig-body">
-          <div class="canvas-box">
-            <canvas #techCanvas></canvas>
-            <div class="sign-hint">
-              <span class="pencil-icon">✎</span>
-              <span>Sign here</span>
-            </div>
-            <button type="button" class="clear-btn" (click)="clearSignature('tech')">
-              Clear
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="signature-card">
-        <div class="sig-header">Supervisor Signature *</div>
-        <div class="sig-body">
-          <div class="canvas-box">
-            <canvas #supCanvas></canvas>
-            <div class="sign-hint">
-              <span class="pencil-icon">✎</span>
-              <span>Sign here</span>
-            </div>
-            <button type="button" class="clear-btn" (click)="clearSignature('sup')">
-              Clear
-            </button>
-          </div>
-        </div>
-      </div>
+      <app-signature-pad #techPad label="Technician Signature *" />
+      <app-signature-pad #supPad label="Supervisor Signature *" />
     </div>
 
     @if (errorMessage()) {

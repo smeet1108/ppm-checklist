@@ -1,3 +1,21 @@
+@import '@fontsource/eb-garamond/latin-700.css';
+
+:root {
+  --font-heading: 'EB Garamond', Garamond, Georgia, serif;
+  --font-body: Georgia, Garamond, serif;
+}
+
 * {
   box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
