@@ -22,6 +22,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "DejaVuSans.ttf",
+                "input": "node_modules/dejavu-fonts-ttf/ttf",
+                "output": "fonts"
               }
             ],
             "styles": [

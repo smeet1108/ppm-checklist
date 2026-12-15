@@ -47,6 +47,8 @@ export class SignaturePad implements AfterViewInit, OnDestroy {
 
   private strokes: Stroke[] = [];
   private drawing = false;
+  /** Where the canvas was when the stroke began, so a page shift can't distort the stroke. */
+  private strokeRect = new DOMRect();
   private resizeObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
@@ -76,6 +78,7 @@ export class SignaturePad implements AfterViewInit, OnDestroy {
     e.preventDefault();
 
     this.drawing = true;
+    this.strokeRect = this.canvasRef.nativeElement.getBoundingClientRect();
     this.strokes.push([this.toPoint(e)]);
     this.hasInk.set(true);
     this.redraw();
@@ -99,7 +102,7 @@ export class SignaturePad implements AfterViewInit, OnDestroy {
   }
 
   private toPoint(e: PointerEvent): Point {
-    const rect = this.canvasRef.nativeElement.getBoundingClientRect();
+    const rect = this.strokeRect;
     return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
   }
 

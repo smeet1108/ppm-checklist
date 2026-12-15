@@ -209,7 +209,8 @@
   border-bottom: 1px solid #d2d2d2;
 }
 
-.parts-cols {
+.parts-cols,
+.reading-cols {
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
   gap: 8px;
@@ -228,14 +229,59 @@
   color: #222;
 }
 
-.parts-cols input,
-.parts-cols select {
+.list-row input,
+.list-row select {
   width: 100%;
   padding: 7px 8px;
   border: 1px solid #c8c8c8;
   border-radius: 5px;
   font-size: 13px;
   background: #fff;
+}
+
+/* Readings: each panel takes two lines of captioned fields, more on phones */
+.readings-list {
+  max-height: 380px;
+  overflow-y: auto;
+  border-bottom: 1px solid #d2d2d2;
+}
+
+.reading-cols {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  align-items: end;
+}
+
+.reading-cols label span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reading-cols label:nth-of-type(-n + 5) {
+  grid-column: span 2;
+}
+
+.reading-cols label.reading-reference {
+  grid-column: span 3;
+}
+
+.reading-cols .remove-btn {
+  justify-self: end;
+  width: 32px;
+}
+
+.list-empty,
+.hint {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #5c5c5c;
+}
+
+.hint {
+  padding: 8px 0 0;
 }
 
 .remove-btn {
@@ -286,12 +332,12 @@
   font-size: 12px;
 }
 
-.part-error {
+.row-error {
   grid-column: 1 / -1;
 }
 
 .field .ng-invalid.ng-touched,
-.part-row .ng-invalid.ng-touched,
+.list-row .ng-invalid.ng-touched,
 .asset-box:has(.ng-invalid.ng-touched) {
   border-color: var(--color-error);
 }
@@ -366,6 +412,30 @@
   .parts-cols {
     grid-template-columns: minmax(0, 1fr) 76px 64px 28px;
     gap: 6px;
+  }
+
+  .reading-cols {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .reading-cols label.reading-reference {
+    grid-column: span 2;
+  }
+
+  .reading-cols label:nth-of-type(3),
+  .reading-cols label:nth-of-type(4) {
+    grid-column: span 1;
+  }
+
+  .reading-cols .remove-btn {
+    grid-column: 4;
+  }
+
+  /* Leave room for readings such as 1070.5 */
+  .reading-cols input {
+    padding: 7px 4px;
+    font-size: 12px;
+    appearance: textfield;
   }
 
   .time-fields {
