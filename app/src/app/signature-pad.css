@@ -72,3 +72,13 @@
 .clear-btn:hover {
   background: #f0f0f0;
 }
+
+.canvas-box.sig-error {
+  border-color: var(--color-error);
+}
+
+.sig-message {
+  margin: 5px 0 0;
+  color: var(--color-error);
+  font-size: 12px;
+}

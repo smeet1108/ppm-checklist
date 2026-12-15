@@ -1,8 +1,10 @@
-@import '@fontsource/eb-garamond/latin-700.css';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/work-sans';
 
 :root {
-  --font-heading: 'EB Garamond', Garamond, Georgia, serif;
-  --font-body: Georgia, Garamond, serif;
+  --font-heading: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', sans-serif;
+  --font-body: 'Work Sans Variable', 'Work Sans', sans-serif;
+  --color-error: #b00020;
 }
 
 * {

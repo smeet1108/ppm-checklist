@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, input, signal
+  AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, computed, input, signal
 } from '@angular/core';
 
 /** One pen stroke; points are fractions of the canvas size so they survive resizing. */
@@ -11,7 +11,7 @@ type Stroke = Point[];
   template: `
     <div class="sig-header">{{ label() }}</div>
     <div class="sig-body">
-      <div class="canvas-box">
+      <div class="canvas-box" [class.sig-error]="showError()">
         <canvas
           #canvas
           (pointerdown)="start($event)"
@@ -28,13 +28,20 @@ type Stroke = Point[];
         }
         <button type="button" class="clear-btn" (click)="clear()">Clear</button>
       </div>
+      @if (showError()) {
+        <p class="sig-message">Signature is required</p>
+      }
+      <ng-content />
     </div>
   `,
   styleUrl: './signature-pad.css'
 })
 export class SignaturePad implements AfterViewInit, OnDestroy {
   readonly label = input.required<string>();
+  /** When true, an empty pad is flagged as an error. */
+  readonly required = input(false);
   readonly hasInk = signal(false);
+  protected readonly showError = computed(() => this.required() && !this.hasInk());
 
   @ViewChild('canvas') private canvasRef!: ElementRef<HTMLCanvasElement>;
 

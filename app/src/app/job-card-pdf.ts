@@ -19,6 +19,7 @@ export interface JobCardValue {
   startTime: string;
   endTime: string;
   furtherAction: string;
+  supervisedBy: string;
   focParts: PartValue[];
   chargeableParts: PartValue[];
 }
@@ -34,6 +35,8 @@ const RIGHT = 195;
 const PAGE_TOP = 20;
 const PAGE_BOTTOM = 280;
 const LINE_HEIGHT = 5;
+const SIGNATURE_WIDTH = 80;
+const SIGNATURE_HEIGHT = 30;
 
 /** Builds the job card PDF and downloads it. */
 export async function downloadJobCardPdf(
@@ -80,16 +83,32 @@ export async function downloadJobCardPdf(
     autoTable(doc, {
       startY: y,
       head: [[title, 'Unit', 'Quantity']],
-      body: parts.map((p) => [p.description || '', p.unit || '', p.quantity ?? '']),
+      body: parts.length
+        ? parts.map((p) => [p.description || '', p.unit || '', p.quantity ?? ''])
+        : [['None', '', '']],
       theme: 'grid',
       headStyles: { fillColor: [51, 51, 51] }
     });
     return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   };
 
-  const writeSignature = (title: string, image: string | null, x: number, y: number): void => {
+  const writeSignature = (
+    title: string,
+    image: string | null,
+    nameLabel: string,
+    name: string,
+    x: number,
+    y: number
+  ): void => {
     doc.text(`${title}:`, x, y);
-    if (image) doc.addImage(image, 'PNG', x, y + 4, 65, 30);
+    if (image) {
+      // Fit inside the box without stretching the signature.
+      const { width, height } = doc.getImageProperties(image);
+      const scale = Math.min(SIGNATURE_WIDTH / width, SIGNATURE_HEIGHT / height);
+      doc.addImage(image, 'PNG', x, y + 4, width * scale, height * scale);
+    }
+    const lines = doc.splitTextToSize(`${nameLabel}: ${name || ''}`, SIGNATURE_WIDTH);
+    doc.text(lines, x, y + SIGNATURE_HEIGHT + 10);
   };
 
   doc.setFontSize(18);
@@ -120,9 +139,13 @@ export async function downloadJobCardPdf(
   y = writeParts('FOC Parts / Consumables', card.focParts, y) + 12;
   y = writeParts('Chargeable Parts', card.chargeableParts, y) + 20;
 
-  y = ensureSpace(y, 36);
-  writeSignature('Technician Signature', signatures.technician, LEFT, y);
-  writeSignature('Supervisor Signature', signatures.supervisor, 110, y);
+  y = ensureSpace(y, SIGNATURE_HEIGHT + 20);
+  writeSignature(
+    'Technician Signature', signatures.technician, 'Reported by', card.reportedBy, LEFT, y
+  );
+  writeSignature(
+    'Supervisor Signature', signatures.supervisor, 'Supervised by', card.supervisedBy, 110, y
+  );
 
   doc.save(`PPM-JobCard-${card.taskId || 'Draft'}.pdf`);
 }

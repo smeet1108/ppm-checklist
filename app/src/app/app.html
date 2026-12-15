@@ -1,3 +1,10 @@
+<!-- Shared error line; the context value is the form control name -->
+<ng-template #fieldError let-name>
+  @if (errorOf(name); as message) {
+    <span class="field-error">{{ message }}</span>
+  }
+</ng-template>
+
 <div class="ppm-page">
   <header class="top-bar">
     <h1>PPM Job Card</h1>
@@ -13,21 +20,25 @@
           <div class="field">
             <label>Task ID *</label>
             <input type="text" formControlName="taskId" class="readonly-input" />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'taskId' }" />
           </div>
 
           <div class="field">
             <label>Date *</label>
             <input type="date" formControlName="date" class="readonly-input" readonly />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'date' }" />
           </div>
 
           <div class="field">
-            <label>Time</label>
+            <label>Time *</label>
             <input type="time" formControlName="time" class="readonly-input" readonly />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'time' }" />
           </div>
 
           <div class="field">
-            <label>Reported by</label>
+            <label>Reported by *</label>
             <input type="text" formControlName="reportedBy" placeholder="Enter name" />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'reportedBy' }" />
           </div>
         </div>
 
@@ -35,16 +46,19 @@
           <div class="field">
             <label>Client *</label>
             <input type="text" formControlName="client" placeholder="Enter client" />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'client' }" />
           </div>
 
           <div class="field">
             <label>Location *</label>
             <input type="text" formControlName="location" placeholder="Enter location" />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'location' }" />
           </div>
 
           <div class="field">
             <label>Area *</label>
             <input type="text" formControlName="area" placeholder="Enter area" />
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'area' }" />
           </div>
 
           <div class="field">
@@ -55,6 +69,7 @@
                 <option [value]="discipline">{{ discipline }}</option>
               }
             </select>
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'discipline' }" />
           </div>
         </div>
 
@@ -70,13 +85,16 @@
             </div>
           </div>
 
-          <div class="asset-box">
-            <span class="inline-label">Asset Details *</span>
-            <input
-              type="text"
-              formControlName="assetDetails"
-              placeholder="Enter asset name / reference / equipment details"
-            />
+          <div>
+            <div class="asset-box">
+              <span class="inline-label">Asset Details *</span>
+              <input
+                type="text"
+                formControlName="assetDetails"
+                placeholder="Enter asset name / reference / equipment details"
+              />
+            </div>
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'assetDetails' }" />
           </div>
         </div>
       </div>
@@ -94,27 +112,31 @@
               rows="3"
               placeholder="Describe the maintenance work completed..."
             ></textarea>
+            <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'actionTaken' }" />
           </div>
 
           <div class="time-fields">
             <div class="field">
               <label>Start Time *</label>
-              <input type="time" formControlName="startTime" />
+              <input type="time" formControlName="startTime" class="readonly-input" readonly />
+              <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'startTime' }" />
             </div>
             <div class="field">
               <label>End Time *</label>
               <input type="time" formControlName="endTime" />
+              <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'endTime' }" />
             </div>
           </div>
         </div>
 
         <div class="field mt-14">
-          <label>Further Action Required</label>
+          <label>Further Action Required *</label>
           <textarea
             formControlName="furtherAction"
             rows="2"
             placeholder="Record any outstanding work or follow-up..."
           ></textarea>
+          <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'furtherAction' }" />
         </div>
       </div>
     </section>
@@ -130,9 +152,9 @@
 
               <div class="parts-list" #partsList>
                 <div class="parts-cols header">
-                  <span>Part Description</span>
-                  <span>Unit</span>
-                  <span>Quantity</span>
+                  <span>Part Description *</span>
+                  <span>Unit *</span>
+                  <span>Quantity *</span>
                   <span></span>
                 </div>
 
@@ -164,6 +186,9 @@
                         />
                       </svg>
                     </button>
+                    @if (partErrorOf(part); as message) {
+                      <span class="field-error part-error">{{ message }}</span>
+                    }
                   </div>
                 }
               </div>
@@ -179,10 +204,28 @@
 
     <!-- SIGNATURES -->
     <div class="signatures-grid">
-      <app-signature-pad #techPad label="Technician Signature *" />
-      <app-signature-pad #supPad label="Supervisor Signature *" />
+      <app-signature-pad #techPad label="Technician Signature *" [required]="submitted()">
+        <div class="field mt-14">
+          <label>Reported by *</label>
+          <input type="text" formControlName="reportedBy" placeholder="Enter name" />
+          <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'reportedBy' }" />
+        </div>
+      </app-signature-pad>
+
+      <app-signature-pad #supPad label="Supervisor Signature *" [required]="submitted()">
+        <div class="field mt-14">
+          <label>Supervised by *</label>
+          <input type="text" formControlName="supervisedBy" placeholder="Enter name" />
+          <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'supervisedBy' }" />
+        </div>
+      </app-signature-pad>
     </div>
 
+    @if (submitted() && isIncomplete()) {
+      <p class="error-message" role="alert">
+        The job card is incomplete. Please fill in the fields marked in red.
+      </p>
+    }
     @if (errorMessage()) {
       <p class="error-message" role="alert">{{ errorMessage() }}</p>
     }
