@@ -6,13 +6,9 @@ export const READING_FIELDS = [
   { key: 'voltageRY', label: 'R-Y', unit: 'V' },
   { key: 'voltageYB', label: 'Y-B', unit: 'V' },
   { key: 'voltageBR', label: 'B-R', unit: 'V' },
-  { key: 'voltageNE', label: 'N-E', unit: 'V' },
   { key: 'currentR', label: 'R', unit: 'A' },
   { key: 'currentY', label: 'Y', unit: 'A' },
-  { key: 'currentB', label: 'B', unit: 'A' },
-  { key: 'currentN', label: 'N', unit: 'A' },
-  { key: 'insulation', label: 'IR', unit: 'MΩ' },
-  { key: 'earth', label: 'Earth', unit: 'Ω' }
+  { key: 'currentB', label: 'B', unit: 'A' }
 ] as const;
 
 type ReadingKey = (typeof READING_FIELDS)[number]['key'];

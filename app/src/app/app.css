@@ -59,7 +59,7 @@
 /* Grids */
 .grid-4 {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -67,10 +67,12 @@
   margin-top: 14px;
 }
 
+/* min-width: 0 lets a field shrink to its column instead of pushing past it */
 .field {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .field label {
@@ -93,6 +95,32 @@
   font-family: inherit;
 }
 
+.field input,
+.field select {
+  height: 40px;
+}
+
+/* Safari on iPhone and iPad sizes date and time boxes itself and lets them overflow;
+   turning its styling off makes them follow the width and height above. */
+.field input[type='date'],
+.field input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+
+/* iOS still opens the picker on read-only date and time boxes */
+.field input[type='date'][readonly],
+.field input[type='time'][readonly] {
+  pointer-events: none;
+}
+
 .field input::placeholder,
 .field textarea::placeholder {
   color: #7a7a7a;
@@ -113,8 +141,12 @@
 /* Service Type + Asset row */
 .service-asset-row {
   display: grid;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 14px;
+}
+
+.service-box {
+  flex-wrap: wrap;
 }
 
 .service-box,
@@ -155,7 +187,9 @@
   cursor: pointer;
 }
 
+/* Lets the input shrink next to its label */
 .asset-box input {
+  min-width: 0;
   border: none;
   padding: 6px 4px;
   width: 100%;
@@ -166,21 +200,21 @@
 /* Work Execution */
 .execution-top {
   display: grid;
-  grid-template-columns: 2.1fr 1fr;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
 .time-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
 /* Spare Parts */
 .parts-grid-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -239,7 +273,7 @@
   background: #fff;
 }
 
-/* Readings: each panel takes two lines of captioned fields, more on phones */
+/* Readings: one captioned line per panel, stacked three to a line on phones */
 .readings-list {
   max-height: 380px;
   overflow-y: auto;
@@ -247,7 +281,7 @@
 }
 
 .reading-cols {
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: 88px minmax(0, 1.8fr) repeat(9, minmax(0, 1fr)) 32px;
   align-items: end;
 }
 
@@ -257,14 +291,6 @@
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-}
-
-.reading-cols label:nth-of-type(-n + 5) {
-  grid-column: span 2;
-}
-
-.reading-cols label.reading-reference {
-  grid-column: span 3;
 }
 
 .reading-cols .remove-btn {
@@ -322,7 +348,7 @@
 /* Signatures */
 .signatures-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-top: 4px;
 }
@@ -387,6 +413,35 @@
   background: #141414;
 }
 
+/* Tablets */
+@media (max-width: 1100px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reading-cols {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .reading-cols label {
+    grid-column: span 2;
+  }
+
+  .reading-cols label.reading-panel,
+  .reading-cols label.reading-reference {
+    grid-column: span 3;
+  }
+
+  .reading-cols .remove-btn {
+    grid-column: 6;
+  }
+
+  /* Hides the up/down arrows to leave room for readings such as 1070.5 */
+  .reading-cols input {
+    appearance: textfield;
+  }
+}
+
 /* Mobile Responsive */
 @media (max-width: 860px) {
   .ppm-page {
@@ -405,8 +460,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .service-box {
-    flex-wrap: wrap;
+  /* iPhones zoom the page in on focus when the text is smaller than 16px */
+  .field input:not([readonly]),
+  .field select,
+  .field textarea,
+  .asset-box input,
+  .reading-cols input,
+  .reading-cols select {
+    font-size: 16px;
   }
 
   .parts-cols {
@@ -414,32 +475,8 @@
     gap: 6px;
   }
 
-  .reading-cols {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .reading-cols label.reading-reference {
-    grid-column: span 2;
-  }
-
-  .reading-cols label:nth-of-type(3),
-  .reading-cols label:nth-of-type(4) {
-    grid-column: span 1;
-  }
-
-  .reading-cols .remove-btn {
-    grid-column: 4;
-  }
-
-  /* Leave room for readings such as 1070.5 */
-  .reading-cols input {
-    padding: 7px 4px;
-    font-size: 12px;
-    appearance: textfield;
-  }
-
   .time-fields {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .bottom-actions {

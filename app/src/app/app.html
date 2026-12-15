@@ -41,7 +41,7 @@
         <div class="grid-4">
           <div class="field">
             <label>Task ID *</label>
-            <input type="text" formControlName="taskId" class="readonly-input" />
+            <input type="text" formControlName="taskId" class="readonly-input" readonly />
             <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'taskId' }" />
           </div>
 
@@ -152,20 +152,19 @@
         </div>
 
         <div class="field mt-14">
-          <label>Further Action Required *</label>
+          <label>Further Action Required (optional)</label>
           <textarea
             formControlName="furtherAction"
             rows="2"
             placeholder="Record any outstanding work or follow-up..."
           ></textarea>
-          <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: 'furtherAction' }" />
         </div>
       </div>
     </section>
 
     <!-- SPARE PARTS -->
     <section class="card">
-      <div class="card-header">SPARE PARTS</div>
+      <div class="card-header">SPARE PARTS (OPTIONAL)</div>
       <div class="card-body">
         <div class="parts-grid-2">
           @for (section of partSections; track section.key) {
@@ -174,9 +173,9 @@
 
               <div class="parts-list" #partsList>
                 <div class="parts-cols header">
-                  <span>Part Description *</span>
-                  <span>Unit *</span>
-                  <span>Quantity *</span>
+                  <span>Part Description</span>
+                  <span>Unit</span>
+                  <span>Quantity</span>
                   <span></span>
                 </div>
 
@@ -238,22 +237,13 @@
                 @for (field of readingFields; track field.key) {
                   <label>
                     <span>{{ field.label }} ({{ field.unit }}) *</span>
-                    @if (isResistance(field.unit)) {
-                      <input
-                        type="text"
-                        placeholder="or N/T"
-                        [formControlName]="field.key"
-                        [attr.aria-label]="field.label + ' ' + field.unit"
-                      />
-                    } @else {
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        [formControlName]="field.key"
-                        [attr.aria-label]="field.label + ' ' + field.unit"
-                      />
-                    }
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      [formControlName]="field.key"
+                      [attr.aria-label]="field.label + ' ' + field.unit"
+                    />
                   </label>
                 }
                 <ng-container
@@ -273,8 +263,7 @@
           </button>
         </div>
         <p class="hint">
-          Enter 0 where a phase is not used. IR is insulation resistance and Earth is earth
-          resistance: enter the value, &gt;999 if the tester is over range, or N/T if not tested.
+          Enter 0 where a phase is not used. Remove the row if no readings were taken.
         </p>
       </div>
     </section>
@@ -300,7 +289,7 @@
 
     @if (submitted() && isIncomplete()) {
       <p class="error-message" role="alert">
-        The job card is incomplete. Please fill in the fields marked in red.
+        The job card is incomplete. Please check the fields marked in red.
       </p>
     }
     @if (errorMessage()) {
@@ -309,6 +298,9 @@
 
     <!-- BOTTOM ACTIONS -->
     <div class="bottom-actions">
+      @if (completed()) {
+        <button type="button" class="btn-outline" (click)="startNewCard()">New Job Card</button>
+      }
       <button type="button" class="btn-outline" (click)="saveDraft()">Save Draft</button>
       <button type="submit" class="btn-solid" [disabled]="submitting()">Submit Job Card</button>
     </div>

@@ -117,8 +117,9 @@ export async function downloadJobCardPdf(
     return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   };
 
-  const writeParts = (title: string, parts: PartValue[], y: number): number =>
-    writeTable(
+  const writeParts = (title: string, rows: PartValue[], y: number): number => {
+    const parts = rows.filter((p) => `${p.description}${p.unit}${p.quantity ?? ''}`.trim());
+    return writeTable(
       {
         head: [[title, 'Unit', 'Quantity']],
         body: parts.length
@@ -128,6 +129,7 @@ export async function downloadJobCardPdf(
       },
       y
     );
+  };
 
   const writeReadings = (readings: ReadingValue[], y: number): number => {
     if (!readings.length) return writeTable({ body: [['None']] }, y);
@@ -137,21 +139,16 @@ export async function downloadJobCardPdf(
           [
             { content: 'Panel', rowSpan: 2 },
             { content: 'Reference', rowSpan: 2 },
-            { content: 'Voltage (V)', colSpan: 7, styles: { halign: 'center' } },
-            { content: 'Current (A)', colSpan: 4, styles: { halign: 'center' } },
-            // Spelled out because the heading font has no ohm sign.
-            { content: 'IR\n(Mohm)', rowSpan: 2 },
-            { content: 'Earth\n(ohm)', rowSpan: 2 }
+            { content: 'Voltage (V)', colSpan: 6, styles: { halign: 'center' } },
+            { content: 'Current (A)', colSpan: 3, styles: { halign: 'center' } }
           ],
-          READING_FIELDS.filter(({ unit }) => unit === 'V' || unit === 'A').map((f) => f.label)
+          READING_FIELDS.map((field) => field.label)
         ],
         body: readings.map((r) => [
           r.panel,
           r.reference,
           ...READING_FIELDS.map((field) => r[field.key] ?? '')
-        ]),
-        styles: { font, textColor: 20, fontSize: 8, cellPadding: 1.2 },
-        columnStyles: { 0: { cellWidth: 12 }, 13: { cellWidth: 14 }, 14: { cellWidth: 13 } }
+        ])
       },
       y
     );
@@ -200,7 +197,7 @@ export async function downloadJobCardPdf(
         ['Action Taken', card.actionTaken],
         ['Start Time', card.startTime],
         ['End Time', card.endTime],
-        ['Further Action Required', card.furtherAction]
+        ['Further Action Required', card.furtherAction.trim() || 'None']
       ],
       columnStyles: {
         0: { cellWidth: 45, font: 'helvetica', fontStyle: 'bold', fillColor: LIGHT }

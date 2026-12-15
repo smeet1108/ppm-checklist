@@ -3,11 +3,13 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors
+  AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors,
+  ValidatorFn
 } from '@angular/forms';
 import { downloadJobCardPdf } from './job-card-pdf';
 import { READING_FIELDS } from './job-card.model';
 import { SignaturePad } from './signature-pad';
+import { TaskIdService } from './task-id.service';
 
 const DRAFT_KEY = 'ppm-job-card-draft';
 
@@ -20,7 +22,7 @@ const INITIAL_ROWS: Record<ListKey, number> = { focParts: 2, chargeableParts: 2,
 const MAX_NAMED_FIELDS = 3;
 
 const REQUIRED_MESSAGES: Record<string, string> = {
-  taskId: 'Enter the task ID',
+  taskId: 'Task ID is required',
   date: 'Date is required',
   time: 'Time is required',
   reportedBy: 'Enter the name of the person reporting',
@@ -33,13 +35,16 @@ const REQUIRED_MESSAGES: Record<string, string> = {
   actionTaken: 'Describe the action taken',
   startTime: 'Start time is required',
   endTime: 'Enter the end time',
-  furtherAction: 'Enter any further action, or "None"',
   supervisedBy: 'Enter the name of the supervisor'
 };
 
+function isBlank(value: unknown): boolean {
+  return !String(value ?? '').trim();
+}
+
 /** Like Validators.required, but text made only of spaces also counts as empty. */
 function required(control: AbstractControl): ValidationErrors | null {
-  return String(control.value ?? '').trim() ? null : { required: true };
+  return isBlank(control.value) ? { required: true } : null;
 }
 
 function positive(control: AbstractControl): ValidationErrors | null {
@@ -51,10 +56,20 @@ function reading(control: AbstractControl): ValidationErrors | null {
   return required(control) ?? (Number(control.value) >= 0 ? null : { reading: true });
 }
 
-/** A resistance test: a value, an over-range value such as ">999", or "N/T" if not tested. */
-function testResult(control: AbstractControl): ValidationErrors | null {
-  const valid = /^([<>]?\s*\d+(\.\d+)?|N\/?T)$/i.test(String(control.value ?? '').trim());
-  return valid ? null : { testResult: true };
+/** Applies a validator only once something in the row is filled in; a blank row is fine. */
+function unlessRowBlank(validator: ValidatorFn): ValidatorFn {
+  return (control) => {
+    const row: Record<string, unknown> = control.parent?.value ?? {};
+    const others = Object.keys(row).filter((name) => control.parent?.get(name) !== control);
+    const blank = isBlank(control.value) && others.every((name) => isBlank(row[name]));
+    return blank ? null : validator(control);
+  };
+}
+
+/** End time must be the same as or after the start time; "hh:mm" text sorts by time. */
+function notBeforeStart(control: AbstractControl): ValidationErrors | null {
+  const start = control.parent?.get('startTime')?.value;
+  return start && control.value && control.value < start ? { beforeStart: true } : null;
 }
 
 @Component({
@@ -66,6 +81,7 @@ function testResult(control: AbstractControl): ValidationErrors | null {
 export class App implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly injector = inject(Injector);
+  private readonly taskIds = inject(TaskIdService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly serviceTypes = ['PM', 'CM', 'Others'];
@@ -83,6 +99,7 @@ export class App implements OnInit {
   readonly submitting = signal(false);
   /** Set once a submit is attempted, so missing signatures are flagged too. */
   readonly submitted = signal(false);
+  readonly completed = signal(false);
 
   jobCardForm!: FormGroup;
 
@@ -92,6 +109,7 @@ export class App implements OnInit {
   ngOnInit(): void {
     this.initForm();
     this.restoreDraft();
+    this.keepTaskIdCurrent();
     this.jobCardForm.valueChanges.subscribe(() => this.draftStatus.set('Draft • Not saved'));
 
     // This name has two inputs, and typing in one doesn't refresh the other by itself.
@@ -106,7 +124,10 @@ export class App implements OnInit {
   /** Error text for a form field, or '' while it is valid or not yet visited. */
   errorOf(name: string): string {
     const control = this.jobCardForm.get(name);
-    return control?.touched && control.invalid ? REQUIRED_MESSAGES[name] : '';
+    if (!control?.touched || control.valid) return '';
+    return control.hasError('beforeStart')
+      ? 'End time cannot be before the start time'
+      : REQUIRED_MESSAGES[name];
   }
 
   /** Error text for a list row, naming the fields still to be completed. */
@@ -118,10 +139,6 @@ export class App implements OnInit {
     return missing.length > MAX_NAMED_FIELDS
       ? 'Complete the fields marked in red, or remove this item'
       : `Enter ${missing.join(', ')}, or remove this item`;
-  }
-
-  isResistance(unit: string): boolean {
-    return unit.endsWith('Ω');
   }
 
   isIncomplete(): boolean {
@@ -143,6 +160,11 @@ export class App implements OnInit {
 
   removeRow(key: ListKey, index: number): void {
     this.rowsOf(key).removeAt(index);
+  }
+
+  /** Starts over with a fresh stamp and task ID; the submitted draft is already discarded. */
+  startNewCard(): void {
+    location.reload();
   }
 
   saveDraft(): void {
@@ -175,6 +197,7 @@ export class App implements OnInit {
         supervisor: this.supPad.toImage()
       });
       this.discardDraft();
+      this.completed.set(true);
     } catch (err) {
       console.error('PDF generation failed', err);
       this.errorMessage.set('Could not generate the PDF. Please try again.');
@@ -200,7 +223,7 @@ export class App implements OnInit {
     const { date, time } = this.currentStamp();
 
     this.jobCardForm = this.fb.group({
-      taskId: ['PPM-2026-001245', required],
+      taskId: ['', required],
       date: [date, required],
       time: [time, required],
       reportedBy: ['', required],
@@ -212,8 +235,8 @@ export class App implements OnInit {
       assetDetails: ['', required],
       actionTaken: ['', required],
       startTime: [time, required],
-      endTime: ['', required],
-      furtherAction: ['', required],
+      endTime: ['', [required, notBeforeStart]],
+      furtherAction: [''],
       supervisedBy: ['', required],
       focParts: this.createRows('focParts'),
       chargeableParts: this.createRows('chargeableParts'),
@@ -226,23 +249,38 @@ export class App implements OnInit {
       return this.fb.group({
         panel: ['', required],
         reference: ['', required],
-        ...Object.fromEntries(
-          READING_FIELDS.map((field) => [
-            field.key,
-            ['', this.isResistance(field.unit) ? testResult : reading]
-          ])
-        )
+        ...Object.fromEntries(READING_FIELDS.map((field) => [field.key, ['', reading]]))
       });
     }
-    return this.fb.group({
-      description: ['', required],
-      unit: ['', required],
-      quantity: ['', positive]
+    const row = this.fb.group({
+      description: ['', unlessRowBlank(required)],
+      unit: ['', unlessRowBlank(required)],
+      quantity: ['', unlessRowBlank(positive)]
     });
+    // Each field's validity depends on the others, so recheck them all on any change.
+    row.valueChanges.subscribe(() => {
+      for (const control of Object.values(row.controls)) {
+        control.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+      }
+      row.updateValueAndValidity({ emitEvent: false });
+    });
+    return row;
   }
 
   private createRows(key: ListKey, count = INITIAL_ROWS[key]): FormArray<FormGroup> {
     return this.fb.array(Array.from({ length: count }, () => this.createRow(key)));
+  }
+
+  /** Gives a new card its task ID and keeps the ID's prefix matching the service type. */
+  private keepTaskIdCurrent(): void {
+    const { taskId, serviceType, date, time } = this.jobCardForm.value;
+    const taskIdControl = this.jobCardForm.get('taskId');
+    if (!this.taskIds.isValid(taskId)) {
+      taskIdControl?.setValue(this.taskIds.create(serviceType, date, time));
+    }
+    this.jobCardForm.get('serviceType')?.valueChanges.subscribe((type) =>
+      taskIdControl?.setValue(this.taskIds.withServiceType(taskIdControl.value, type))
+    );
   }
 
   /** Current date and time on the user's device, in the format date/time inputs use. */
