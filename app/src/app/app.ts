@@ -1,8 +1,19 @@
 import {
-  Component, ElementRef, ViewChild, OnInit, AfterViewInit, OnDestroy
+  Component, ElementRef, ViewChild, OnInit, AfterViewInit, OnDestroy, signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule } from '@angular/forms';
+
+const DRAFT_KEY = 'ppm-job-card-draft';
+
+interface PartValue {
+  description: string | null;
+  unit: string | null;
+  quantity: number | string | null;
+}
+
+/** One pen stroke; points are fractions of the canvas size so they survive resizing. */
+type Stroke = { x: number; y: number }[];
 
 @Component({
   selector: 'app-root',
@@ -14,6 +25,10 @@ import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule } from '@angular
 export class App implements OnInit, AfterViewInit, OnDestroy {
   jobCardForm!: FormGroup;
 
+  readonly draftStatus = signal('Draft • Not saved');
+  readonly errorMessage = signal('');
+  readonly submitting = signal(false);
+
   @ViewChild('techCanvas') techCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('supCanvas') supCanvas!: ElementRef<HTMLCanvasElement>;
 
@@ -21,23 +36,23 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   private supCtx!: CanvasRenderingContext2D;
   private techDrawing = false;
   private supDrawing = false;
-  private techHasInk = false;
-  private supHasInk = false;
+  private techStrokes: Stroke[] = [];
+  private supStrokes: Stroke[] = [];
   private resizeObserver?: ResizeObserver;
 
   constructor(private fb: FormBuilder) {}
 
   ngOnInit(): void {
     this.initForm();
+    this.restoreDraft();
+    this.jobCardForm.valueChanges.subscribe(() => this.draftStatus.set('Draft • Not saved'));
   }
 
   ngAfterViewInit(): void {
-    setTimeout(() => {
-      this.initSignatures();
-      this.resizeObserver = new ResizeObserver(() => this.resizeCanvases());
-      this.resizeObserver.observe(this.techCanvas.nativeElement);
-      this.resizeObserver.observe(this.supCanvas.nativeElement);
-    }, 50);
+    this.initSignatures();
+    this.resizeObserver = new ResizeObserver(() => this.resizeCanvases());
+    this.resizeObserver.observe(this.techCanvas.nativeElement);
+    this.resizeObserver.observe(this.supCanvas.nativeElement);
   }
 
   ngOnDestroy(): void {
@@ -45,10 +60,15 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private initForm(): void {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    // Local date: toISOString() is UTC and gives the wrong day around midnight.
+    const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
     this.jobCardForm = this.fb.group({
       taskId: ['PPM-2026-001245'],
-      date: [new Date().toISOString().split('T')[0]],
-      time: [new Date().toTimeString().slice(0, 5)],
+      date: [localDate],
+      time: [now.toTimeString().slice(0, 5)],
       reportedBy: [''],
       client: [''],
       location: [''],
@@ -60,8 +80,8 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       startTime: [''],
       endTime: [''],
       furtherAction: [''],
-      focParts: this.fb.array([this.createPart()]),
-      chargeableParts: this.fb.array([this.createPart()])
+      focParts: this.fb.array([this.createPart(), this.createPart()]),
+      chargeableParts: this.fb.array([this.createPart(), this.createPart()])
     });
   }
 
@@ -84,6 +104,36 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   addPart(type: 'foc' | 'chargeable'): void {
     if (type === 'foc') this.focParts.push(this.createPart());
     else this.chargeableParts.push(this.createPart());
+  }
+
+  saveDraft(): void {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(this.jobCardForm.value));
+      this.draftStatus.set('Draft • Saved');
+      this.errorMessage.set('');
+    } catch (err) {
+      console.error('Saving draft failed', err);
+      this.errorMessage.set('Could not save the draft in this browser.');
+    }
+  }
+
+  private restoreDraft(): void {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+
+      const draft = JSON.parse(raw);
+      // patchValue ignores rows that don't exist yet, so add them first.
+      while (this.focParts.length < (draft.focParts?.length ?? 0)) this.addPart('foc');
+      while (this.chargeableParts.length < (draft.chargeableParts?.length ?? 0)) {
+        this.addPart('chargeable');
+      }
+      this.jobCardForm.patchValue(draft);
+      this.draftStatus.set('Draft • Saved');
+    } catch (err) {
+      console.error('Restoring draft failed', err);
+      this.errorMessage.set('The saved draft could not be loaded.');
+    }
   }
 
   private initSignatures(): void {
@@ -115,23 +165,25 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private resizeCanvases(): void {
-    this.preserveAndResize(this.techCanvas.nativeElement, this.techCtx, this.techHasInk);
-    this.preserveAndResize(this.supCanvas.nativeElement, this.supCtx, this.supHasInk);
+    this.resizeAndRedraw(this.techCanvas.nativeElement, this.techCtx, this.techStrokes);
+    this.resizeAndRedraw(this.supCanvas.nativeElement, this.supCtx, this.supStrokes);
   }
 
-  private preserveAndResize(
+  private resizeAndRedraw(
     canvas: HTMLCanvasElement,
     ctx: CanvasRenderingContext2D,
-    hasInk: boolean
+    strokes: Stroke[]
   ): void {
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
     const dpr = Math.max(window.devicePixelRatio || 1, 1);
-    const snapshot = hasInk ? canvas.toDataURL('image/png') : null;
+    const width = Math.max(1, Math.round(rect.width * dpr));
+    const height = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width === width && canvas.height === height) return;
 
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
+    canvas.width = width;
+    canvas.height = height;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -141,15 +193,26 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#1a1a1a';
 
-    if (snapshot) {
-      const img = new Image();
-      img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
-      img.src = snapshot;
+    this.drawStrokes(ctx, strokes, rect.width, rect.height);
+  }
+
+  private drawStrokes(
+    ctx: CanvasRenderingContext2D,
+    strokes: Stroke[],
+    width: number,
+    height: number
+  ): void {
+    for (const stroke of strokes) {
+      ctx.beginPath();
+      ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
+      for (const point of stroke) ctx.lineTo(point.x * width, point.y * height);
+      ctx.stroke();
     }
   }
 
   private bindPointerEvents(canvas: HTMLCanvasElement, isTech: boolean): void {
     const ctx = isTech ? this.techCtx : this.supCtx;
+    const strokes = isTech ? this.techStrokes : this.supStrokes;
 
     const start = (e: PointerEvent) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -158,15 +221,16 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       if (isTech) this.techDrawing = true;
       else this.supDrawing = true;
 
-      if (isTech) this.techHasInk = true;
-      else this.supHasInk = true;
-
       const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement | null;
       if (hint) hint.style.display = 'none';
 
       const rect = canvas.getBoundingClientRect();
       ctx.beginPath();
       ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+      // Draw a dot so a tap leaves visible ink.
+      ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+      ctx.stroke();
+      strokes.push([this.toPoint(e, rect)]);
 
       try { canvas.setPointerCapture(e.pointerId); } catch {}
     };
@@ -179,6 +243,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       const rect = canvas.getBoundingClientRect();
       ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
       ctx.stroke();
+      strokes[strokes.length - 1]?.push(this.toPoint(e, rect));
     };
 
     const end = (e: PointerEvent) => {
@@ -199,6 +264,10 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     canvas.addEventListener('lostpointercapture', end);
   }
 
+  private toPoint(e: PointerEvent, rect: DOMRect): { x: number; y: number } {
+    return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+  }
+
   clearSignature(type: 'tech' | 'sup'): void {
     const canvas = type === 'tech'
       ? this.techCanvas.nativeElement
@@ -210,23 +279,50 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (type === 'tech') this.techHasInk = false;
-    else this.supHasInk = false;
+    // Empty in place: the pointer handlers hold a reference to this array.
+    (type === 'tech' ? this.techStrokes : this.supStrokes).length = 0;
 
     const hint = canvas.parentElement?.querySelector('.sign-hint') as HTMLElement | null;
-    if (hint) hint.style.display = 'block';
+    if (hint) hint.style.display = '';
   }
 
   async onSubmit(): Promise<void> {
+    if (this.submitting()) return;
+    this.submitting.set(true);
+    this.errorMessage.set('');
+
+    try {
+      await this.generatePdf();
+    } catch (err) {
+      console.error('PDF generation failed', err);
+      this.errorMessage.set('Could not generate the PDF. Please try again.');
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  private async generatePdf(): Promise<void> {
     const formValue = this.jobCardForm.value;
 
-    // Safe dynamic imports for both jsPDF and jspdf-autotable
-    const jspdfModule = await import('jspdf');
-    const jsPDFCtor = jspdfModule.jsPDF || (jspdfModule as any).default;
-    const doc = new jsPDFCtor('p', 'mm', 'a4');
+    const [{ jsPDF }, { autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable')
+    ]);
+    const doc = new jsPDF('p', 'mm', 'a4');
 
-    const autoTableModule = await import('jspdf-autotable');
-    const autoTable = (autoTableModule as any).autoTable || (autoTableModule as any).default;
+    // Writes wrapped text, continuing on a new page when the current one is full.
+    const writeLines = (text: string, y: number): number => {
+      const lines: string[] = doc.splitTextToSize(text, 180);
+      for (const line of lines) {
+        if (y > 280) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.text(line, 15, y);
+        y += 5;
+      }
+      return y;
+    };
 
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
@@ -249,29 +345,27 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     doc.text(`Discipline: ${formValue.discipline || ''}`, 85, 54);
     doc.text(`Service Type: ${formValue.serviceType || ''}`, 150, 54);
 
-    doc.text(`Asset Details: ${formValue.assetDetails || ''}`, 15, 64);
+    let yPos = writeLines(`Asset Details: ${formValue.assetDetails || ''}`, 64) + 9;
+    yPos = writeLines('Action Taken:', yPos) + 1;
+    yPos = writeLines(formValue.actionTaken || '', yPos) + 6;
 
-    doc.text('Action Taken:', 15, 78);
-    const actionLines = doc.splitTextToSize(formValue.actionTaken || '', 180);
-    doc.text(actionLines, 15, 84);
-
-    let yPos = 84 + Math.max(actionLines.length, 1) * 5 + 6;
+    if (yPos > 280) {
+      doc.addPage();
+      yPos = 20;
+    }
     doc.text(`Start Time: ${formValue.startTime || ''}`, 15, yPos);
     doc.text(`End Time: ${formValue.endTime || ''}`, 85, yPos);
 
-    yPos += 12;
-    doc.text('Further Action Required:', 15, yPos);
-    const furtherLines = doc.splitTextToSize(formValue.furtherAction || '', 180);
-    doc.text(furtherLines, 15, yPos + 6);
-    yPos += 6 + Math.max(furtherLines.length, 1) * 5 + 10;
+    yPos = writeLines('Further Action Required:', yPos + 12) + 1;
+    yPos = writeLines(formValue.furtherAction || '', yPos) + 10;
 
     autoTable(doc, {
       startY: yPos,
       head: [['FOC Parts / Consumables', 'Unit', 'Quantity']],
-      body: formValue.focParts.map((p: any) => [
+      body: formValue.focParts.map((p: PartValue) => [
         p.description || '',
         p.unit || '',
-        p.quantity || ''
+        p.quantity ?? ''
       ]),
       theme: 'grid',
       headStyles: { fillColor: [51, 51, 51] }
@@ -282,10 +376,10 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     autoTable(doc, {
       startY: yPos,
       head: [['Chargeable Parts', 'Unit', 'Quantity']],
-      body: formValue.chargeableParts.map((p: any) => [
+      body: formValue.chargeableParts.map((p: PartValue) => [
         p.description || '',
         p.unit || '',
-        p.quantity || ''
+        p.quantity ?? ''
       ]),
       theme: 'grid',
       headStyles: { fillColor: [51, 51, 51] }
@@ -299,13 +393,13 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     }
 
     doc.text('Technician Signature:', 15, yPos);
-    if (this.techHasInk) {
+    if (this.techStrokes.length) {
       const techImg = this.techCanvas.nativeElement.toDataURL('image/png');
       doc.addImage(techImg, 'PNG', 15, yPos + 4, 65, 30);
     }
 
     doc.text('Supervisor Signature:', 110, yPos);
-    if (this.supHasInk) {
+    if (this.supStrokes.length) {
       const supImg = this.supCanvas.nativeElement.toDataURL('image/png');
       doc.addImage(supImg, 'PNG', 110, yPos + 4, 65, 30);
     }
